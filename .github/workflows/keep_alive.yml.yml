@@ -1,0 +1,37 @@
+name: Keep Streamlit Alive
+
+on:
+  schedule:
+    - cron: '0 */12 * * *'
+  workflow_dispatch:
+
+jobs:
+  wake-up:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Instalar Playwright e Chromium
+        run: |
+          pip install playwright
+          playwright install chromium
+
+      - name: Acessar o app e acordar se necessário
+        run: |
+          python -c "
+          from playwright.sync_api import sync_playwright
+
+          with sync_playwright() as p:
+              browser = p.chromium.launch(headless=True)
+              page = browser.new_page()
+              page.goto('https://geradordepropostas.streamlit.app/', wait_until='networkidle', timeout=60000)
+              page.wait_for_timeout(8000)
+
+              # Clica no botão de acordar caso o app já esteja hibernando
+              wake_button = page.locator('button:has-text(\"Yes, get this app back up!\")')
+              if wake_button.count() > 0:
+                  print('App hibernando. Clicando para acordar...')
+                  wake_button.click()
+                  page.wait_for_timeout(15000)
+
+              print('Página carregada:', page.title())
+              browser.close()
+          "
